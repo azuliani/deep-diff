@@ -133,6 +133,14 @@ Array changes use wrapper types for the nested `item`:
 | `N` | `DiffNewItem` | Element added | `rhs` |
 | `D` | `DiffDeletedItem` | Element removed | `lhs` |
 
+**Note:** Array element edits are represented as `DiffEdit` with a `path` that includes the index (e.g. `['items', 1]`), not as `DiffArray`. `DiffArray` is only used for additions/removals.
+
+```typescript
+// Element edit
+diff({ items: [1, 2, 3] }, { items: [1, 20, 3] });
+// [DiffEdit { kind: 'E', path: ['items', 1], lhs: 2, rhs: 20 }]
+```
+
 ### Type Guards
 
 Use type guards to narrow diff types:

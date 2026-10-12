@@ -11,6 +11,7 @@ import { realTypeOf } from './utils.ts';
 
 /**
  * Collects paths to all Date values within a value.
+ * Circular references are skipped, as in collectDiffs.
  * @param value - The value to search
  * @param basePath - The base path prefix (e.g., ['lhs'] or ['rhs'])
  * @returns Array of paths to Date values
@@ -18,18 +19,23 @@ import { realTypeOf } from './utils.ts';
  */
 function collectDatePaths(value: unknown, basePath: PropertyPath): PropertyPath[] {
   const paths: PropertyPath[] = [];
+  const stack: unknown[] = [];
 
   function collect(val: unknown, path: PropertyPath): void {
     if (val instanceof Date) {
       paths.push(path);
-    } else if (Array.isArray(val)) {
-      for (let i = 0; i < val.length; i++) {
-        collect(val[i], [...path, i]);
+    } else if (val !== null && typeof val === 'object' && !stack.includes(val)) {
+      stack.push(val);
+      if (Array.isArray(val)) {
+        for (let i = 0; i < val.length; i++) {
+          collect(val[i], [...path, i]);
+        }
+      } else {
+        for (const key of Object.keys(val)) {
+          collect((val as Record<string, unknown>)[key], [...path, key]);
+        }
       }
-    } else if (val !== null && typeof val === 'object') {
-      for (const key of Object.keys(val)) {
-        collect((val as Record<string, unknown>)[key], [...path, key]);
-      }
+      stack.pop();
     }
   }
 
