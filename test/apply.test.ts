@@ -64,18 +64,6 @@ describe('applyChange', () => {
   });
 
   describe('array changes', () => {
-    it('applies edit to array element', () => {
-      const target: Record<string, unknown[]> = { arr: [1, 2, 3] };
-      const change = {
-        kind: 'A' as const,
-        path: ['arr'],
-        index: 1,
-        item: { kind: 'E' as const, lhs: 2, rhs: 20 },
-      };
-      applyChange(target, null, change);
-      assert.strictEqual(target.arr[1], 20);
-    });
-
     it('applies new array element', () => {
       const target: Record<string, unknown[]> = { arr: [1, 2] };
       const change = {
@@ -366,6 +354,38 @@ describe('input validation', () => {
         () => applyChange(target, null, change),
         (err: Error) => err instanceof DiffError && err.code === 'INVALID_CHANGE'
       );
+    });
+
+    it('throws DiffError for array change with a negative or fractional index', () => {
+      for (const index of [-1, 1.5]) {
+        const target: Record<string, unknown[]> = { arr: [1, 2, 3] };
+        const change = {
+          kind: 'A' as const,
+          path: ['arr'],
+          index,
+          item: { kind: 'N' as const, rhs: 4 },
+        } as unknown as AnyDiff;
+        assert.throws(
+          () => applyChange(target, null, change),
+          (err: Error) => err instanceof DiffError && err.code === 'INVALID_CHANGE'
+        );
+        assert.deepStrictEqual(target.arr, [1, 2, 3]);
+      }
+    });
+
+    it('throws DiffError for array change whose item is not N or D', () => {
+      const target: Record<string, unknown[]> = { arr: [1, 2, 3] };
+      const change = {
+        kind: 'A' as const,
+        path: ['arr'],
+        index: 1,
+        item: { kind: 'E' as const, lhs: 2, rhs: 20 },
+      } as unknown as AnyDiff;
+      assert.throws(
+        () => applyChange(target, null, change),
+        (err: Error) => err instanceof DiffError && err.code === 'INVALID_CHANGE'
+      );
+      assert.deepStrictEqual(target.arr, [1, 2, 3]);
     });
   });
 

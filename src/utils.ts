@@ -255,8 +255,18 @@ export function assertValidChange(change: AnyDiff): void {
     if (typeof arrayChange.index !== 'number') {
       throw new DiffError('Array change must have a numeric index', 'INVALID_CHANGE');
     }
+    if (!Number.isInteger(arrayChange.index) || arrayChange.index < 0) {
+      throw new DiffError('Array change index must be a non-negative integer', 'INVALID_CHANGE');
+    }
     if (!arrayChange.item) {
       throw new DiffError('Array change must have an item', 'INVALID_CHANGE');
+    }
+    const itemKind = (arrayChange.item as { kind?: string }).kind;
+    if (itemKind !== 'N' && itemKind !== 'D') {
+      throw new DiffError(
+        'Array change item must be DiffNewItem or DiffDeletedItem',
+        'INVALID_CHANGE'
+      );
     }
   }
 }
