@@ -262,6 +262,58 @@ describe('diff', () => {
       const result = diff(obj1, obj2);
       assert.notStrictEqual(result, undefined);
     });
+
+    it('collects Dates in added, deleted and replaced values that hold a circular reference', () => {
+      // A child that points back at its parent, like a mongoose subdocument's $__parent
+      const parent: Record<string, unknown> = { at: new Date(0) };
+      const child: Record<string, unknown> = { parent, at: new Date(1) };
+      parent.child = child;
+
+      const added = diff({}, { doc: child });
+      assert.strictEqual(added!.length, 1);
+      assert.deepStrictEqual(added![0].$dates, [
+        ['rhs', 'parent', 'at'],
+        ['rhs', 'at'],
+      ]);
+
+      const deleted = diff({ doc: child }, {});
+      assert.deepStrictEqual(deleted![0].$dates, [
+        ['lhs', 'parent', 'at'],
+        ['lhs', 'at'],
+      ]);
+
+      const replaced = diff({ doc: child }, { doc: 1 });
+      assert.strictEqual(replaced![0].kind, 'E');
+      assert.deepStrictEqual(replaced![0].$dates, [
+        ['lhs', 'parent', 'at'],
+        ['lhs', 'at'],
+      ]);
+    });
+
+    it('diffs a value with a parent back-reference against a plain object', () => {
+      const owner: Record<string, unknown> = {};
+      const subdoc: Record<string, unknown> = { $__parent: owner, _doc: { betId: 1 } };
+      owner.betstatus = subdoc;
+
+      const result = diff(subdoc, { betId: 1 });
+      assert.deepStrictEqual(
+        result!.map((d) => [d.kind, d.path]),
+        [
+          ['D', ['$__parent']],
+          ['D', ['_doc']],
+          ['N', ['betId']],
+        ]
+      );
+    });
+
+    it('collects a Date at every path of a shared, non-circular object', () => {
+      const shared = { at: new Date(0) };
+      const result = diff({}, { x: { a: shared, b: shared } });
+      assert.deepStrictEqual(result![0].$dates, [
+        ['rhs', 'a', 'at'],
+        ['rhs', 'b', 'at'],
+      ]);
+    });
   });
 
   describe('additional edge cases', () => {
